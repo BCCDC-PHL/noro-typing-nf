@@ -157,7 +157,6 @@ process blastn {
     ${contig_mode} \
     ${self_blast} \
     --seqs ${sequence_source} \
-    --min_id ${params.min_blast_id} \
     --tsv_out ${output_name}_blastn_filter.tsv \
     --fasta_out ${output_name}_ref.fasta 
 
