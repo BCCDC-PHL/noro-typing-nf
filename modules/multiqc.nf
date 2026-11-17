@@ -1,7 +1,5 @@
 process multiqc {
 
-    conda 'multiqc'
-
     publishDir "${params.outdir}/", pattern: "*report.html", mode:'copy'
 
     input:

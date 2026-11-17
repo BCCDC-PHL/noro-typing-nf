@@ -1,11 +1,12 @@
 process mask_low_coverage {
-	tag { sample_id }
+
+    tag { sample_id }
 
     publishDir "${params.outdir}/${sample_id}/${task.ext.workflow}", pattern: "${sample_id}*.bed", mode: 'copy'
-    
+
     input:
     tuple val(sample_id), path(bamfile), path(bam_index)
-	
+
     output:
     tuple val(sample_id), path("${output_name}_low_coverage.bed"), emit: bed
     tuple val(sample_id), path("${sample_id}*_provenance.yml"), emit: provenance
@@ -31,10 +32,10 @@ process make_consensus {
     tag { sample_id }
 
     publishDir "${params.outdir}/${sample_id}/${task.ext.workflow}", pattern: "${sample_id}*consensus.fasta", mode: 'copy'
-    
+
     input:
     tuple val(sample_id), path(common_vcf), path(vcf_index), path(reference), path(mask_file)
-	
+
     output:
     tuple val(sample_id), path("${output_name}*consensus.fasta"), emit: consensus
     tuple val(sample_id), path("${sample_id}*_provenance.yml"), emit: provenance

@@ -33,7 +33,6 @@ process make_union_database {
     path("${params.virus_name}_union_headers.txt"), emit: headers
 
     script:
-
     """
     merge_fastas.py ${database_1} ${database_2} ${params.virus_name}_union_db.fasta
     grep ">" ${params.virus_name}_union_db.fasta | cut -c2- > ${params.virus_name}_union_headers.txt
@@ -81,7 +80,6 @@ process cutadapt {
 
     tag { sample_id }
 
-    // publishDir "${params.outdir}/preprocess/cutadapt", pattern: "${sample_id}_R{1,2}.trimmed.fastq.gz"
     publishDir "${params.outdir}/${sample_id}", pattern: "*cutadapt.log", mode:'copy'
 
     input:
@@ -113,16 +111,12 @@ process cutadapt {
 
 process kraken2 {
 
-    tag {sample_id}
-
-    label 'heavy'
-
-    conda "${projectDir}/environments/kraken.yaml"
+    tag { sample_id }
 
     publishDir path: "${params.outdir}/${sample_id}", pattern: "${sample_id}*report", mode: "copy"
     publishDir path: "${params.outdir}/${sample_id}", pattern: "${sample_id}*out", mode: "copy"
 
-    input: 
+    input:
     tuple val(sample_id), path(reads_1), path(reads_2)
 
     output:
@@ -130,6 +124,7 @@ process kraken2 {
     tuple val(sample_id), path("${sample_id}_kraken2_provenance.yml"), emit: provenance
     path("${sample_id}_kraken.report"), emit: report
 
+    script:
     """
     printf -- "- process_name: ${task.process}\\n" >> ${sample_id}_kraken2_provenance.yml
     printf -- "  tools:\\n"                         >> ${sample_id}_kraken2_provenance.yml
@@ -144,11 +139,10 @@ process kraken2 {
 }
 
 process filter_reads_kraken2 {
-    tag {sample_id}
 
-    conda "${projectDir}/environments/kraken.yaml"
+    tag { sample_id }
 
-    input: 
+    input:
     tuple val(sample_id), path(reads_1), path(reads_2), path(kraken2_report), path(kraken2_out)
 
     output:
@@ -156,45 +150,17 @@ process filter_reads_kraken2 {
 
     script:
     """
-    # Extract the norovirus specific reads 
     extract_kraken_reads.py  --fastq-output \
     -k ${kraken2_out} -r ${kraken2_report} \
     -1 ${reads_1} -2 ${reads_2} \
     -o ${sample_id}_R1.kfilter.fastq -o2 ${sample_id}_R2.kfilter.fastq \
-    -t ${params.k2_norovirus_id} 0 --include-children &&
-    gzip ${sample_id}_R1.kfilter.fastq &&
-    gzip ${sample_id}_R2.kfilter.fastq 
+    -t ${params.k2_norovirus_id} 0 --include-children
+    gzip ${sample_id}_R1.kfilter.fastq ${sample_id}_R2.kfilter.fastq
     """
 }
-
-process centrifuge {
-    tag {sample_id}
-
-    label 'heavy'
-
-    conda "${projectDir}/environments/kraken.yaml"
-
-    publishDir path: "${params.outdir}/centrifuge/reports", pattern: "${sample_id}_kraken.report", mode: "copy"
-    publishDir path: "${params.outdir}/centrifuge/output", pattern: "${sample_id}_kraken.out", mode: "copy"
-
-
-    input: 
-    tuple val(sample_id), path(reads_1), path(reads_2)
-
-    output:
-    tuple val(sample_id), path("${sample_id}_kraken.report"), path("${sample_id}_kraken.out")
-
-    """
-    centrifuge  --threads ${task.cpus} \
-    -X ${params.centrifuge_db} \
-    -1 ${reads_1} -2 ${reads_2} \
-    --report-file ${sample_id}.cent.report -S ${sample_id}.cent.out 
-    """
-
-}
-
 
 process build_composite_reference {
+
     storeDir "${params.pipeline_cache}/dehost"
 
     input:
@@ -202,27 +168,18 @@ process build_composite_reference {
 
     output:
     tuple path("composite_reference.fasta"), path("composite_reference.fasta.*")
-    // path("${composite_ref}.*"), emit: index
-    // path("reference_headers.txt"), emit: headers
 
-    script: 
-    """ 
-    echo "Building composite reference..." && 
-    cat ${human_ref} ${virus_ref} > composite_reference.fasta &&
-    echo "Indexing composite reference..." && 
-    bwa index -a bwtsw -b 10000000 composite_reference.fasta &&
-    echo "Complete." 
+    script:
+    """
+    cat ${human_ref} ${virus_ref} > composite_reference.fasta
+    bwa index -a bwtsw -b 10000000 composite_reference.fasta
     """
 }
 
 process dehost_fastq {
 
-    label 'heavy'
+    tag { sample_id }
 
-    tag {sample_id}
-
-    // publishDir path: "${params.outdir}/preprocess/dehosted/", pattern: "${sample_id}*fastq.gz"
-    // publishDir path: "${params.outdir}/preprocess/dehosted/bam", pattern: "${sample_id}*bam"
     publishDir path: "${params.outdir}/${sample_id}/", pattern: "${sample_id}*_metrics.txt", mode: "copy"
 
     input:
