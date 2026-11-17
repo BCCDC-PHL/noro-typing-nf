@@ -98,7 +98,7 @@ process custom_qc {
 
     script:
     """
-    qc.py --outfile ${sample_id}.qc.csv --sample ${sample_id} --ref ${ref} --bam ${bam} --consensus ${consensus}
+    qc.py --outfile ${sample_id}.qc.csv --sample ${sample_id} --ref ${ref} --bam ${bam} --consensus ${consensus} --min-depth ${params.consensus_min_depth}
     """
 }
 
