@@ -128,19 +128,24 @@ process blastn {
     tuple val(sample_id), path("${output_name}*filter.tsv"), path("${sample_id}*fasta"), emit: main
     tuple val(sample_id), path("${output_name}*_ref.fasta"), emit: ref
     path("${sample_id}*filter.tsv"), emit: filter
-    tuple val(sample_id), path("${sample_id}-*-provenance.yml"), emit: provenance
+    tuple val(sample_id), path("${sample_id}*_provenance.yml"), emit: provenance
 
     script:
+    def prov = [sample_id, task.ext.workflow, task.ext.subworkflow, 'blastn'].findAll().join('_') + '_provenance.yml'
     workflow = task.ext.workflow
-    contig_mode = params.assemble ? "--contig_mode" : "" 
+    contig_mode = params.assemble ? "--contig_mode" : ""
     blast_db_name = blast_db[0]
     self_blast = self_blast_scores.name != 'NO_FILE' ? "--self_blast_scores ${self_blast_scores}" : ''
     blast_metric = workflow == 'global' ? params.blast_metrics_global : params.blast_metrics_composite
     output_name = "${sample_id}_${workflow}_${task.ext.subworkflow}"
-    
     """
-    printf -- "- process_name: blastn\\n" > ${sample_id}-blastn-provenance.yml
-    printf -- "  tools: \\n  - tool_name: blastn\\n    tool_version: \$(blastn -version 2>&1 | head -n1 | cut -d' ' -f2)\\n" >> ${sample_id}-blastn-provenance.yml
+    printf -- "- process_name: ${task.process}\\n" >> ${prov}
+    printf -- "  tools:\\n"                         >> ${prov}
+    printf -- "    - tool_name: blastn\\n"          >> ${prov}
+    printf -- "      tool_version: \$(blastn -version 2>&1 | head -n1 | cut -d' ' -f2)\\n" >> ${prov}
+    printf -- "      parameters:\\n"                >> ${prov}
+    printf -- "        - parameter: blast_metrics\\n" >> ${prov}
+    printf -- "          value: ${blast_metric}\\n" >> ${prov}
 
 
     export BLAST_OUTFMT="${params.blast_outfmt}"

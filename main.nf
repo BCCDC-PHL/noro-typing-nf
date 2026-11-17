@@ -8,14 +8,13 @@ import java.time.LocalDateTime
 
 nextflow.enable.dsl = 2
 
-// include { pipeline_provenance } from './modules/provenance.nf'
-// include { collect_provenance } from './modules/provenance.nf'
 include { fastqc; quast; make_typing_report } from './modules/qc.nf'
 include { hash_files ; make_union_database; cutadapt; fastp; kraken2; filter_reads_kraken2 } from './modules/prep.nf' 
 include { build_composite_reference; dehost_fastq } from './modules/prep.nf'
 include { combine_references} from './modules/blast.nf'
 include { assembly } from './modules/assembly.nf'
 include { multiqc } from './modules/multiqc.nf'
+include { pipeline_provenance } from './modules/provenance.nf'
 include { collect_provenance } from './modules/provenance.nf'
 
 include { COMPOSITE_ANALYSIS } from './workflows/composite.nf'
@@ -54,11 +53,14 @@ user              : $workflow.userName
 
 
 workflow {
-	ch_start_time = Channel.of(LocalDateTime.now())
-	ch_pipeline_name = Channel.of(workflow.manifest.name)
-	ch_pipeline_version = Channel.of(workflow.manifest.version)
-
-	//ch_pipeline_provenance = pipeline_provenance(ch_pipeline_name.combine(ch_pipeline_version).combine(ch_start_time))
+	ch_workflow_metadata = Channel.value([
+		workflow.sessionId,
+		workflow.runName,
+		workflow.manifest.name,
+		workflow.manifest.version,
+		workflow.start,
+	])
+	ch_pipeline_provenance = pipeline_provenance(ch_workflow_metadata)
 
 	ch_human_ref = Channel.from(params.human_reference_fasta)
 	ch_blastn_gtype_database = Channel.from(params.blastn_gtype_database)
@@ -147,7 +149,13 @@ workflow {
 		ch_provenance = ch_provenance.mix(dehost_fastq.out.provenance)
 		ch_provenance = ch_provenance.mix(assembly.out.provenance)
 		ch_provenance = ch_provenance.mix(COMPOSITE_ANALYSIS.out.provenance)
-		ch_provenance = ch_provenance.mix(ch_global_provenance).unique{it[1].name}.groupTuple()
+		ch_provenance = ch_provenance.mix(ch_global_provenance)
+
+		// mix + groupTuple rather than a join chain: errorStrategy 'ignore' on blastn, assembly and
+		// mapping means a join would drop a failed sample's whole record. Shape: [sample_id, [files]]
+		ch_provenance = ch_provenance.groupTuple()
+			.combine(ch_pipeline_provenance)
+			.map{ it -> [it[0], [it[2]] + it[1].sort{ f -> f.name }] }
 
 		collect_provenance(ch_provenance)
 }

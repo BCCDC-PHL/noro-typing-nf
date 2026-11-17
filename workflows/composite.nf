@@ -80,11 +80,12 @@ workflow COMPOSITE_ANALYSIS {
 		ch_provenance = ch_provenance.mix(P_TYPING.out.provenance)
 		ch_provenance = ch_provenance.mix(map_reads.out.provenance)
 		ch_provenance = ch_provenance.mix(sort_filter_sam.out.provenance)
-		//ch_provenance = ch_provenance.mix(get_coverage.out.provenance)
 		ch_provenance = ch_provenance.mix(qualimap.out.provenance)
 		ch_provenance = ch_provenance.mix(mpileup.out.provenance)
 		ch_provenance = ch_provenance.mix(freebayes.out.provenance)
 		ch_provenance = ch_provenance.mix(find_common_snps.out.provenance)
+		ch_provenance = ch_provenance.mix(mask_low_coverage.out.provenance)
+		ch_provenance = ch_provenance.mix(make_consensus.out.provenance)
 
 
 	emit:

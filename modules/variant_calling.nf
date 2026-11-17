@@ -9,14 +9,16 @@ process mpileup {
 
     output:
     tuple val(sample_id), path("${output_name}.mp.vcf.gz"), emit: vcf
-    tuple val(sample_id), path("${sample_id}-*-provenance.yml"), emit: provenance
+    tuple val(sample_id), path("${sample_id}*_provenance.yml"), emit: provenance
 
     script:
+    def prov = [sample_id, task.ext.workflow, 'mpileup'].findAll().join('_') + '_provenance.yml'
     output_name = "${sample_id}_${task.ext.workflow}"
 	"""
-	printf -- "- process_name: mpileup\\n" >> ${sample_id}-mpileup-provenance.yml
-    printf -- "  tools: \\n  - tool_name: samtools\\n    tool_version: \$(samtools --version 2>&1 | head -n1 | cut -d' ' -f2)\\n" >> ${sample_id}-mpileup-provenance.yml
-    printf -- "  - tool_name: bcftools\\n    tool_version: \$(bcftools --version 2>&1 | head -n1 | cut -d' ' -f2)\\n" >> ${sample_id}-mpileup-provenance.yml
+    printf -- "- process_name: ${task.process}\\n" >> ${prov}
+    printf -- "  tools:\\n"                         >> ${prov}
+    printf -- "    - tool_name: bcftools\\n"        >> ${prov}
+    printf -- "      tool_version: \$(bcftools --version 2>&1 | head -n1 | cut -d' ' -f2)\\n" >> ${prov}
 
     samtools faidx ${reference}
 	bcftools mpileup \
@@ -42,15 +44,16 @@ process freebayes {
 	
 	output:
     tuple val(sample_id), path("${output_name}.fb.vcf.gz"), emit: vcf
-    tuple val(sample_id), path("${sample_id}-*-provenance.yml"), emit: provenance
+    tuple val(sample_id), path("${sample_id}*_provenance.yml"), emit: provenance
 
     script:
+    def prov = [sample_id, task.ext.workflow, 'freebayes'].findAll().join('_') + '_provenance.yml'
     output_name = "${sample_id}_${task.ext.workflow}"
-
     """
-	printf -- "- process_name: freebayes\\n" >> ${sample_id}-freebayes-provenance.yml
-    printf -- "  tools: \\n  - tool_name: samtools\\n    tool_version: \$(samtools --version 2>&1 | head -n1 | cut -d' ' -f2)\\n" >> ${sample_id}-freebayes-provenance.yml
-    printf -- "  - tool_name: freebayes\\n    tool_version: \$(freebayes --version | cut -d' ' -f3)\\n" >> ${sample_id}-freebayes-provenance.yml
+    printf -- "- process_name: ${task.process}\\n" >> ${prov}
+    printf -- "  tools:\\n"                         >> ${prov}
+    printf -- "    - tool_name: freebayes\\n"       >> ${prov}
+    printf -- "      tool_version: \$(freebayes --version | cut -d' ' -f3)\\n" >> ${prov}
 
     samtools faidx ${reference}
     freebayes --gvcf -X -O \
@@ -82,14 +85,16 @@ process find_common_snps {
 	
     output:
     tuple val(sample_id), path("${output_name}.common.vcf.gz"), path("${output_name}*common.vcf.gz.csi"), emit: vcf
-    tuple val(sample_id), path("${sample_id}-*-provenance.yml"), emit: provenance
-    
-    script:
-    output_name = "${sample_id}_${task.ext.workflow}"
+    tuple val(sample_id), path("${sample_id}*_provenance.yml"), emit: provenance
 
+    script:
+    def prov = [sample_id, task.ext.workflow, 'isec'].findAll().join('_') + '_provenance.yml'
+    output_name = "${sample_id}_${task.ext.workflow}"
     """
-    printf -- "- process_name: find_common_snps\\n" >> ${sample_id}-find_common_snps-provenance.yml
-    printf -- "  tools: \\n  - tool_name: bcftools\\n    tool_version: \$(bcftools --version 2>&1 | head -n1 | cut -d' ' -f2)\\n" >> ${sample_id}-find_common_snps-provenance.yml
+    printf -- "- process_name: ${task.process}\\n" >> ${prov}
+    printf -- "  tools:\\n"                         >> ${prov}
+    printf -- "    - tool_name: bcftools\\n"        >> ${prov}
+    printf -- "      tool_version: \$(bcftools --version 2>&1 | head -n1 | cut -d' ' -f2)\\n" >> ${prov}
 
     bcftools sort --output-type b ${fb_vcf} > ${fb_vcf}b
     bcftools sort --output-type b ${mp_vcf} > ${mp_vcf}b
