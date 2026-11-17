@@ -112,9 +112,11 @@ workflow {
 			// perform a BLAST search on the global reference database 
 			GLOBAL_ANALYSIS(dehost_fastq.out.fastq, assembly.out.contigs)
 			ch_global_analysis = GLOBAL_ANALYSIS.out.blast_collect
+			ch_global_provenance = GLOBAL_ANALYSIS.out.provenance
 
 		} else {
 			ch_global_analysis = Channel.from('NO_FILE').first()
+			ch_global_provenance = Channel.empty()
 		}
 
 
@@ -145,7 +147,7 @@ workflow {
 		ch_provenance = ch_provenance.mix(dehost_fastq.out.provenance)
 		ch_provenance = ch_provenance.mix(assembly.out.provenance)
 		ch_provenance = ch_provenance.mix(COMPOSITE_ANALYSIS.out.provenance)
-		ch_provenance = ch_provenance.mix(GLOBAL_ANALYSIS.out.provenance).unique{it[1].name}.groupTuple()
+		ch_provenance = ch_provenance.mix(ch_global_provenance).unique{it[1].name}.groupTuple()
 
 		collect_provenance(ch_provenance)
 }
