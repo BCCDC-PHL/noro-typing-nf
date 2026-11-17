@@ -4,7 +4,7 @@ import os
 import sys
 import pandas as pd 
 import argparse
-from tools import parse_fasta, write_fasta
+from lib.tools import parse_fasta, write_fasta
 import traceback
 
 def get_parser():

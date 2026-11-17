@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# %%
 import os, sys
 import pandas as pd
 from Bio import SeqIO, Entrez
@@ -9,9 +8,8 @@ import argparse
 import re
 
 Entrez.email = os.environ['NCBI_EMAIL']
-Entrez.api_key = os.environ['NCBI_API_KEY']
+Entrez.api_key = os.environ.get('NCBI_API_KEY')
 
-#%%
 def init_parser():
 	parser = argparse.ArgumentParser()
 	parser.add_argument('fasta', help="Input FASTA file for which dates should be retrieved.")
@@ -190,7 +188,6 @@ def fetch_types(accno_list):
 
 	return seq_types
 
-#%%
 def main():
 	args = init_parser()
 
@@ -241,7 +238,5 @@ def main():
 	# output FASTA file 
 	SeqIO.write(seqs, args.outfasta, 'fasta')
 
-#%%
 if __name__ == '__main__':
 	main()
-# %%
