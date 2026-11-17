@@ -22,7 +22,7 @@ process mask_low_coverage {
     printf -- "        - parameter: consensus_min_depth\\n" >> ${prov}
     printf -- "          value: ${params.consensus_min_depth}\\n" >> ${prov}
 
-    bedtools genomecov -bga -ibam ${bamfile} |  awk '\$4 < ${params.consensus_min_depth} {{print}}' | awk 'BEGIN{FS=OFS="\\t"} {print \$1,\$2+1,\$3+1,\$4}' > ${output_name}_low_coverage.bed
+    bedtools genomecov -bga -ibam ${bamfile} | awk '\$4 < ${params.consensus_min_depth}' > ${output_name}_low_coverage.bed
     """
 }
 
