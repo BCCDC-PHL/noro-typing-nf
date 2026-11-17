@@ -59,15 +59,15 @@ process fastp {
     printf -- "- process_name: fastp\\n" > ${sample_id}-fastp-provenance.yml
     printf -- "  tools: \\n  - tool_name: fastp\\n    tool_version: \$(fastp --version 2>&1 | cut -d ' ' -f 2)\\n" >> ${sample_id}-fastp-provenance.yml
     fastp \
-      -t ${task.cpus} \
+      -w ${task.cpus} \
       -i ${fastq1} \
       -I ${fastq2} \
       -o ${sample_id}_R1.trim.fastq.gz \
       -O ${sample_id}_R2.trim.fastq.gz \
       -j ${sample_id}.fastp.json \
       -h ${sample_id}.fastp.html \
-      # --umi_loc=per_read --umi_len=8 \
-      --detect_adapter_for_pe && 
+      --detect_adapter_for_pe
+
     fastp_json_to_csv.py ${sample_id}.fastp.json > ${sample_id}_fastp.csv
     """
 }
