@@ -1,4 +1,4 @@
-# %%
+#!/usr/bin/env python3
 import os, sys
 import pandas as pd
 import re
@@ -8,7 +8,7 @@ from collections import defaultdict, Counter
 import argparse
 
 Entrez.email = os.environ['NCBI_EMAIL']
-Entrez.api_key = os.environ['NCBI_API_KEY']
+Entrez.api_key = os.environ.get('NCBI_API_KEY')
 
 def get_parser():
 	parser = argparse.ArgumentParser()

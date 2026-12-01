@@ -17,7 +17,7 @@ from Bio.SeqRecord import SeqRecord
 from copy import copy 
 import argparse
 import yaml
-from tools import make_align_dict, translate_nuc, flex_translate, get_boundaries
+from lib.tools import make_align_dict, translate_nuc, flex_translate, get_boundaries
 import re
 from functools import partial
 import multiprocessing as mp

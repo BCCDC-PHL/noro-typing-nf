@@ -1,16 +1,9 @@
-#!/usr/bin/env nextflow
-
-// possibly useful template  https://www.nextflow.io/docs/latest/process.html
-// using storeDir will ONLY run the process if the output files do not exist under the specified path
-// if they exist, process is skipped and output is passed as the existing files
-nextflow.enable.dsl=2
-
-import java.nio.file.Paths
+// Database processes use storeDir: they run once and later runs reuse the stored output.
 
 process prep_database {
 
     storeDir "${params.pipeline_cache}/${custom_dir}"
-    
+
     input:
     path(database)
 
@@ -18,7 +11,6 @@ process prep_database {
     path("*filter.fasta")
 
     script:
-
     custom_dir = [task.ext.workflow, task.ext.subworkflow].join("/")
 
     """
@@ -35,13 +27,11 @@ process extract_genes_database {
 
     storeDir "${params.pipeline_cache}/${custom_dir}"
 
-    label 'ultra'
-    
     input:
     path(blast_db_fasta)
 
     output:
-    // Format A: used for gene-specific workflows 
+    // Format A: used for gene-specific workflows
     path("*gene*.fasta"), emit: db
     path("*gene*.yaml"), emit: pos
     // Format B: used for global / full-length workflow
@@ -53,8 +43,7 @@ process extract_genes_database {
     script:
     gene = task.ext.gene ?: 'all'
     custom_dir = [task.ext.workflow, task.ext.subworkflow].join("/")
-    output_name = task.ext.gene != 'all' ? "${blast_db_fasta.simpleName}_gene_${gene}" : "${blast_db_fasta.simpleName}_gene_{gene}"
-
+    output_name = gene == 'all' ? "${blast_db_fasta.simpleName}_gene_{gene}" : "${blast_db_fasta.simpleName}_gene_${gene}"
     """
     extract_genes.py \
     --nthreads ${task.cpus} \
@@ -69,7 +58,7 @@ process extract_genes_database {
 
 process make_blast_database {
     storeDir "${params.pipeline_cache}/${custom_dir}"
-    
+
     input:
     path(fasta)
 
@@ -79,7 +68,7 @@ process make_blast_database {
     script:
     custom_dir = [task.ext.workflow, task.ext.subworkflow].join("/")
     blast_db_name = "${task.ext.workflow}_${task.ext.subworkflow}_blastdb.fasta"
-    
+
     """
     makeblastdb -dbtype nucl -in ${fasta} -out ${blast_db_name}
     cp ${fasta} ${blast_db_name}
@@ -88,7 +77,7 @@ process make_blast_database {
 
 process run_self_blast {
     storeDir "${params.pipeline_cache}/${custom_dir}"
-    
+
     input:
     path(blast_db)
 
@@ -110,17 +99,15 @@ process blastn {
 
     errorStrategy 'ignore'
 
-    label 'medium'
-
-    tag {sample_id}
+    tag { sample_id }
 
     publishDir "${params.outdir}/${sample_id}/${workflow}/", pattern: "${output_name}*blastn.tsv" , mode:'copy'
     publishDir "${params.outdir}/${sample_id}/${workflow}/", pattern: "${output_name}*filter.tsv" , mode:'copy'
     publishDir "${params.outdir}/${sample_id}/${workflow}/", pattern: "${output_name}*fasta" , mode:'copy'
 
-    input: 
+    input:
     tuple val(sample_id), path(contig_file), path(sequence_source)          // 1) Name  2) Assembled contigs  3) FASTA file where the final output sequences are stored
-    path(blast_db)                                                          // BLAST database used to search for best matching reference 
+    path(blast_db)                                                          // BLAST database used to search for best matching reference
     path(self_blast_scores)
 
     output:
@@ -128,19 +115,24 @@ process blastn {
     tuple val(sample_id), path("${output_name}*filter.tsv"), path("${sample_id}*fasta"), emit: main
     tuple val(sample_id), path("${output_name}*_ref.fasta"), emit: ref
     path("${sample_id}*filter.tsv"), emit: filter
-    tuple val(sample_id), path("${sample_id}-*-provenance.yml"), emit: provenance
+    tuple val(sample_id), path("${sample_id}*_provenance.yml"), emit: provenance
 
     script:
+    def prov = [sample_id, task.ext.workflow, task.ext.subworkflow, 'blastn'].findAll().join('_') + '_provenance.yml'
     workflow = task.ext.workflow
-    contig_mode = params.assemble ? "--contig_mode" : "" 
+    contig_mode = params.assemble ? "--contig_mode" : ""
     blast_db_name = blast_db[0]
     self_blast = self_blast_scores.name != 'NO_FILE' ? "--self_blast_scores ${self_blast_scores}" : ''
     blast_metric = workflow == 'global' ? params.blast_metrics_global : params.blast_metrics_composite
     output_name = "${sample_id}_${workflow}_${task.ext.subworkflow}"
-    
     """
-    printf -- "- process_name: blastn\\n" > ${sample_id}-blastn-provenance.yml
-    printf -- "  tools: \\n  - tool_name: blastn\\n    tool_version: \$(blastn -version 2>&1 | head -n1 | cut -d' ' -f2)\\n" >> ${sample_id}-blastn-provenance.yml
+    printf -- "- process_name: ${task.process}\\n" >> ${prov}
+    printf -- "  tools:\\n"                         >> ${prov}
+    printf -- "    - tool_name: blastn\\n"          >> ${prov}
+    printf -- "      tool_version: \$(blastn -version 2>&1 | head -n1 | cut -d' ' -f2)\\n" >> ${prov}
+    printf -- "      parameters:\\n"                >> ${prov}
+    printf -- "        - parameter: blast_metrics\\n" >> ${prov}
+    printf -- "          value: ${blast_metric}\\n" >> ${prov}
 
 
     export BLAST_OUTFMT="${params.blast_outfmt}"
@@ -152,9 +144,8 @@ process blastn {
     ${contig_mode} \
     ${self_blast} \
     --seqs ${sequence_source} \
-    --min_id ${params.min_blast_id} \
     --tsv_out ${output_name}_blastn_filter.tsv \
-    --fasta_out ${output_name}_ref.fasta 
+    --fasta_out ${output_name}_ref.fasta
 
     # need to reformat the global headers here to prep for downstream
     if [ ${workflow} == 'global' ] ; then
@@ -168,15 +159,15 @@ process blastn {
         NEWHEADER=">${sample_id}|\${fields[\$POS_TYPE]}|\${fields[\$POS_ACCNO]}|global"
         echo \$NEWHEADER
 
-        sed -i 1d ${output_name}_ref.fasta 
-        sed -i 1i"\$NEWHEADER" ${output_name}_ref.fasta 
+        sed -i 1d ${output_name}_ref.fasta
+        sed -i 1i"\$NEWHEADER" ${output_name}_ref.fasta
     fi
     """
 }
 
 process combine_references {
-    
-    tag {sample_id}
+
+    tag { sample_id }
 
     errorStrategy 'ignore'
 
@@ -189,7 +180,7 @@ process combine_references {
     tuple val(sample_id), path("${output_name}_ref.fasta")
     // path("${sample_id}*final.tsv"), emit: blast
 
-    script: 
+    script:
     output_name = "${sample_id}_${task.ext.workflow}"
     """
     DELIM=${params.header_delim}
@@ -199,9 +190,9 @@ process combine_references {
     GHEADER=`head -n1 ${gtype_reference} | cut -c2-`
     PHEADER=`head -n1 ${ptype_reference} | cut -c2-`
 
-    if [ -z \$GHEADER ] && [ -z \$PHEADER ]; then 
+    if [ -z \$GHEADER ] && [ -z \$PHEADER ]; then
         echo "ERROR: Neither gtype or ptype reference is a valid FASTA"
-        exit 1  
+        exit 1
     fi
 
     function concat_header {
@@ -222,10 +213,10 @@ process combine_references {
     NEWHEADER="${sample_id}|\${GFIELDS[\$POS_TYPE]}-\${PFIELDS[\$POS_TYPE]}|\${GFIELDS[\$POS_ACCNO]}-\${PFIELDS[\$POS_ACCNO]}|composite"
     echo \$NEWHEADER
 
-    if [ ! -z \$GHEADER ]; then 
+    if [ ! -z \$GHEADER ]; then
         concat_header ${gtype_reference} \${NEWHEADER} gtype_rename.fasta
     fi
-    if [ ! -z \$PHEADER ]; then 
+    if [ ! -z \$PHEADER ]; then
         concat_header ${ptype_reference} \${NEWHEADER} ptype_rename.fasta
     fi
 
@@ -235,10 +226,10 @@ process combine_references {
         cp ptype_rename.fasta \$OUTFILE
     elif [ -z \$PHEADER ] && [ ! -z \$GHEADER ]; then
         cp gtype_rename.fasta \$OUTFILE
-    elif [ \${GFIELDS[\$POS_ACCNO]} == \${PFIELDS[\$POS_ACCNO]} ] ; then 
+    elif [ \${GFIELDS[\$POS_ACCNO]} == \${PFIELDS[\$POS_ACCNO]} ] ; then
         cp gtype_rename.fasta \$OUTFILE
     else
         cat gtype_rename.fasta ptype_rename.fasta > \$OUTFILE
-    fi 
+    fi
     """
 }

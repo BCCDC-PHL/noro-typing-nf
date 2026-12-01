@@ -4,7 +4,7 @@ import os
 import sys
 import pandas as pd 
 import argparse
-from tools import parse_fasta, write_fasta
+from lib.tools import parse_fasta, write_fasta
 import traceback
 
 def get_parser():
@@ -19,8 +19,6 @@ def get_parser():
 	parser.add_argument('-d', '--header_delim', default="|", help='Delimiter separating reference header fields.')
 	parser.add_argument('-o','--tsv_out', default=None, help='Filtered results output')
 	parser.add_argument('-O','--fasta_out', default=None, help='Filtered FASTA output')
-	parser.add_argument('--min_cov', default=25, type=int, help='Minimum coverage of database reference sequence by contig (percentage, default = 25)')
-	parser.add_argument('-i','--min_id', default=90, type=int, help='Minimum nucleotide sequence identity between database reference sequence and contig (percentage, default = 90)')
 	parser.add_argument('-n','--top_n_hits', default=1, type=int, help='Define how many top hits to include per sample. Default is 1.')
 	return parser
 
@@ -62,7 +60,7 @@ def add_blast_columns(blast_df, self_blast_scores, header_delim, header_pos_type
 	return blast_df
 
 #%%
-def filter_alignments(blast_results, score_columns, min_cov, min_id, top_n_hits):
+def filter_alignments(blast_results, score_columns, top_n_hits):
 	'''
 	Find best contig for each genome segment. Returns datasheet with best contigs.'''
 	print('Filtering alignments...')
@@ -140,7 +138,7 @@ def main():
 
 	blast_df = add_blast_columns(blast_df, self_blast_scores, args.header_delim, args.header_pos_type)
 	
-	blast_df = filter_alignments(blast_df, args.metric.split(","), args.min_cov, args.min_id, args.top_n_hits)
+	blast_df = filter_alignments(blast_df, args.metric.split(","), args.top_n_hits)
 
 	if not args.tsv_out:
 		args.tsv_out = args.blastn.split(".tsv")[0] + '_filter.tsv'

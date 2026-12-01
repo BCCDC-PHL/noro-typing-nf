@@ -147,7 +147,7 @@ def run_qc(args):
         largest_N_gap = get_largest_N_gap(fasta)
 
     	# QC PASS / FAIL
-        if pct_N_bases < 50.0 and pct_covered_bases > 0.80:
+        if pct_N_bases < 50.0 and pct_covered_bases > 80.0:
             qc_pass = "TRUE"
 
     quantiles = get_depth_quantiles(depth_pos)
