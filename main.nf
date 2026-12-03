@@ -14,7 +14,6 @@ include { hash_files }                from './modules/prep.nf'
 include { fastp }                     from './modules/prep.nf'
 include { cutadapt }                  from './modules/prep.nf'
 include { kraken2 }                   from './modules/prep.nf'
-include { filter_reads_kraken2 }      from './modules/prep.nf'
 include { make_union_database }       from './modules/prep.nf'
 include { build_composite_reference } from './modules/prep.nf'
 include { dehost_fastq }              from './modules/prep.nf'
@@ -61,9 +60,6 @@ workflow {
             error "ERROR: Missing required input '--${required}'."
         }
     }
-    if (params.k2_read_filter && params.kraken2_database == 'NO_FILE') {
-        error "ERROR: '--k2_read_filter' needs '--kraken2_database'."
-    }
     if ('bsr' in params.blast_metrics_global.split(',')) {
         error "ERROR: '--blast_metrics_global' cannot include bsr (blast score ratio)."
     }
@@ -105,25 +101,20 @@ workflow {
     cutadapt(fastp.out.trimmed_reads)
     fastqc(fastp.out.trimmed_reads)
 
-    // Optional Kraken2 classification, and optional filtering to norovirus reads
-    ch_reads = fastp.out.trimmed_reads
+    // Optional Kraken2 classification
     ch_kraken2_report = Channel.empty()
     ch_kraken2_provenance = Channel.empty()
     if (params.kraken2_database != 'NO_FILE') {
         kraken2(fastp.out.trimmed_reads)
         ch_kraken2_report = kraken2.out.report
         ch_kraken2_provenance = kraken2.out.provenance
-        if (params.k2_read_filter) {
-            filter_reads_kraken2(fastp.out.trimmed_reads.join(kraken2.out.main))
-            ch_reads = filter_reads_kraken2.out.fastq
-        }
     }
 
     // Dehosting: competitive mapping to the human reference plus every typing database sequence
     make_union_database(ch_blastn_gtype_database, ch_blastn_ptype_database)
     build_composite_reference(ch_human_ref.combine(make_union_database.out.fasta))
     dehost_fastq(
-        ch_reads,
+        fastp.out.trimmed_reads,
         make_union_database.out.headers.first(),
         build_composite_reference.out.first()
     )

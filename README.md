@@ -102,8 +102,6 @@ Change `--header_delim`, `--header_pos_accno` and `--header_pos_type` if your he
 | `--blastn_ptype_database` | required | Polymerase-typed norovirus FASTA |
 | `--blastn_global_database` | | Full-length typed FASTA; turns on the global workflow |
 | `--kraken2_database` | | Kraken2 database directory; turns on read classification |
-| `--k2_read_filter` | `false` | Keep only reads Kraken2 assigns to norovirus (needs `--kraken2_database`) |
-| `--k2_norovirus_id` | `142786` | Taxon ID kept by `--k2_read_filter` |
 | `--outdir` | `results` | Output directory |
 | `--run_name` | input directory name | Prefix for run-level outputs |
 | `--pipeline_cache` | `./noro-typing-nf-cache` | Where built databases and indexes are stored and reused |

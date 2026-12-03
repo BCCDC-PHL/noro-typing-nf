@@ -138,27 +138,6 @@ process kraken2 {
     """
 }
 
-process filter_reads_kraken2 {
-
-    tag { sample_id }
-
-    input:
-    tuple val(sample_id), path(reads_1), path(reads_2), path(kraken2_report), path(kraken2_out)
-
-    output:
-    tuple val(sample_id), path("${sample_id}_R1.kfilter.fastq.gz"), path("${sample_id}_R2.kfilter.fastq.gz"), emit: fastq
-
-    script:
-    """
-    extract_kraken_reads.py  --fastq-output \
-    -k ${kraken2_out} -r ${kraken2_report} \
-    -1 ${reads_1} -2 ${reads_2} \
-    -o ${sample_id}_R1.kfilter.fastq -o2 ${sample_id}_R2.kfilter.fastq \
-    -t ${params.k2_norovirus_id} 0 --include-children
-    gzip ${sample_id}_R1.kfilter.fastq ${sample_id}_R2.kfilter.fastq
-    """
-}
-
 process build_composite_reference {
 
     storeDir "${params.pipeline_cache}/dehost"
