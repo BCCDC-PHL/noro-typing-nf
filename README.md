@@ -89,7 +89,7 @@ Change `--header_delim`, `--header_pos_accno` and `--header_pos_type` if your he
 
 **Composite** (always runs). VP1 and RdRp are typed separately against their own databases. The best reference for each gene is combined into a two-sequence reference, reads are mapped competitively, and the mapping is merged into one reference that takes each position from whichever reference has more reads there. Variants called by both FreeBayes and bcftools are applied to that reference, and positions with depth below `--consensus_min_depth` are masked with N.
 
-**Global** (runs when `--blastn_global_database` is given). Contigs are searched against one database of full-length genomes, and the single best hit is used for mapping, variant calling and consensus in the same way. Results go in a `global/` directory next to the composite results.
+**Global** (runs when `--blastn_global_database` is given). Contigs are searched against one database of full-length genomes, and the single best hit is used for mapping, variant calling and consensus in the same way. Results go in a `global/` directory next to the composite results. Every global process uses `errorStrategy 'ignore'`, so a failed step drops that sample from the global results without stopping the run.
 
 ## Parameters
 
