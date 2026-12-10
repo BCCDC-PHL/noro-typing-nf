@@ -87,7 +87,7 @@ Change `--header_delim`, `--header_pos_accno` and `--header_pos_type` if your he
 
 ## Workflows
 
-**Composite** (always runs). VP1 and RdRp are typed separately against their own databases. The best reference for each gene is combined into a two-sequence reference, reads are mapped competitively, and the mapping is merged into one reference that takes each position from whichever reference has more reads there. Variants called by both FreeBayes and bcftools are applied to that reference, and positions with depth below `--consensus_min_depth` are masked with N.
+**Composite** (always runs). VP1 and RdRp are typed separately against their own databases. The best reference for each gene is combined into a two-sequence reference, reads are mapped competitively, and the mapping is merged into one reference that takes each position from whichever reference has more reads there. Variants called by both FreeBayes and bcftools are applied to that reference, and positions with depth below `--consensus_min_depth` are masked with N. Reads with a deletion at a position count toward its depth, so called deletions are applied rather than masked.
 
 **Global** (runs when `--blastn_global_database` is given). Contigs are searched against one database of full-length genomes, and the single best hit is used for mapping, variant calling and consensus in the same way. Results go in a `global/` directory next to the composite results.
 
@@ -110,7 +110,7 @@ Change `--header_delim`, `--header_pos_accno` and `--header_pos_type` if your he
 | `--blast_metrics_composite` | `bitscore,pident,prop_covered` | Metrics combined to rank BLAST hits; may include `bsr` |
 | `--blast_metrics_global` | `bitscore,pident,prop_covered` | Same, for the global search; `bsr` is not allowed |
 | `--assemble` | `false` | Map to the sample's own best contig instead of the best database sequence |
-| `--consensus_min_depth` | `10` | Positions below this depth are N in the consensus |
+| `--consensus_min_depth` | `10` | Positions below this depth are N in the consensus; reads with a deletion at a position count toward its depth |
 
 FreeBayes and bcftools settings are in `conf/vcf.config`.
 

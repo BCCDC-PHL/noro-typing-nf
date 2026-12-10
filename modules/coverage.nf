@@ -15,7 +15,7 @@ process get_coverage {
 
     script:
     """
-    samtools depth -a ${bamfile} > ${sample_id}_coverage.bed
+    samtools depth -a -J ${bamfile} > ${sample_id}_coverage.bed
     COVERAGE=`cat ${sample_id}_coverage.bed | awk '{if(\$3 > ${params.consensus_min_depth} ){total += 1}} END {print total*100/NR}'`
     """
 }

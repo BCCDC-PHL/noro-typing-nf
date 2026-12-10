@@ -40,7 +40,7 @@ def make_qc_plot(depth_pos, n_density, samplename, window=200):
     plt.savefig(samplename + '.depth.png')
 
 def read_depth_file(bamfile):
-    p = subprocess.Popen(['samtools', 'depth', '-a', bamfile],
+    p = subprocess.Popen(['samtools', 'depth', '-a', '-J', bamfile],
                        stdout=subprocess.PIPE)
     out, err = p.communicate()
     counter = 0
