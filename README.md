@@ -15,11 +15,10 @@ The pipeline types the two genes independently. Contigs are assembled from each 
 ```mermaid
 graph TD
     A[FASTQ pairs] --> B(fastp)
-    B --> C(cutadapt)
+    B --> C(cutadapt primer trimming)
     B --> D(FastQC)
-    B --> E(Kraken2, optional)
-    E --> F(Host depletion: BWA vs human + typing references)
-    B --> F
+    C --> E(Kraken2, optional)
+    C --> F(Host depletion: BWA vs human + typing references)
     F --> G(rnaviralSPAdes)
     G --> H(QUAST)
     G --> I(BLASTn vs VP1 database)
@@ -106,7 +105,7 @@ Change `--header_delim`, `--header_pos_accno` and `--header_pos_type` if your he
 | `--run_name` | input directory name | Prefix for run-level outputs |
 | `--pipeline_cache` | `./noro-typing-nf-cache` | Where built databases and indexes are stored and reused |
 | `--cache` | | Conda environment cache directory |
-| `--primers`, `--primers_rev` | `assets/primers*.fa` | Forward and reverse primer sequences for cutadapt |
+| `--primers` | `assets/primers.fa` | Amplification primers. Cutadapt trims every copy from both reads in both orientations and drops pairs with a read under 50 nt |
 | `--blast_metrics_composite` | `bitscore,pident,prop_covered` | Metrics combined to rank BLAST hits; may include `bsr` |
 | `--blast_metrics_global` | `bitscore,pident,prop_covered` | Same, for the global search; `bsr` is not allowed |
 | `--assemble` | `false` | Map to the sample's own best contig instead of the best database sequence |

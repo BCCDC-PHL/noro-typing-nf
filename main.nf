@@ -105,7 +105,7 @@ workflow {
     ch_kraken2_report = Channel.empty()
     ch_kraken2_provenance = Channel.empty()
     if (params.kraken2_database != 'NO_FILE') {
-        kraken2(fastp.out.trimmed_reads)
+        kraken2(cutadapt.out.trimmed_reads)
         ch_kraken2_report = kraken2.out.report
         ch_kraken2_provenance = kraken2.out.provenance
     }
@@ -114,7 +114,7 @@ workflow {
     make_union_database(ch_blastn_gtype_database, ch_blastn_ptype_database)
     build_composite_reference(ch_human_ref.combine(make_union_database.out.fasta))
     dehost_fastq(
-        fastp.out.trimmed_reads,
+        cutadapt.out.trimmed_reads,
         make_union_database.out.headers.first(),
         build_composite_reference.out.first()
     )
