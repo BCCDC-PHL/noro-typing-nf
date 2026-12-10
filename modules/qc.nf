@@ -113,7 +113,7 @@ process make_typing_report {
 
     output:
     path("typing_report.tsv")       , emit: main
-    path("typing_report_top3.tsv")  , emit: top3
+    path("typing_report_top*.tsv")  , optional: true, emit: top_n
 
     script:
     global_blast = params.blastn_global_database != 'NO_FILE' ? "--globalblast ${global_blast_collected}" : ''
@@ -124,6 +124,7 @@ process make_typing_report {
     --pblast ${pblast_collected} \
     $global_blast \
     --qc ${custom_qc_all} \
+    --top-hits ${params.blast_top_hits} \
     --outpath typing_report.tsv
     """
 }

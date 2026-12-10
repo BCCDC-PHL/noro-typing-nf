@@ -109,6 +109,7 @@ Change `--header_delim`, `--header_pos_accno` and `--header_pos_type` if your he
 | `--primers`, `--primers_rev` | `assets/primers*.fa` | Forward and reverse primer sequences for cutadapt |
 | `--blast_metrics_composite` | `bitscore,pident,prop_covered` | Metrics combined to rank BLAST hits; may include `bsr` |
 | `--blast_metrics_global` | `bitscore,pident,prop_covered` | Same, for the global search; `bsr` is not allowed |
+| `--blast_top_hits` | `3` | Best hits kept per gene per sample, one per contig; above 1 also writes `typing_report_top<N>.tsv` |
 | `--assemble` | `false` | Map to the sample's own best contig instead of the best database sequence |
 | `--consensus_min_depth` | `10` | Positions below this depth are N in the consensus |
 
@@ -124,9 +125,9 @@ Each contig is searched against the database and every hit is scored on the chos
 results/
 ├── <run_name>_multiqc_report.html
 ├── typing_report.tsv                  one row per sample: G-type, P-type, scores, consensus QC
-├── typing_report_top3.tsv             the same calls with every BLAST hit column for each gene
-├── composite_gtypes_collect.tsv       best VP1 hit for every sample
-├── composite_ptypes_collect.tsv       best RdRp hit for every sample
+├── typing_report_top<N>.tsv           up to N calls per sample, pipe-delimited, best first; only when --blast_top_hits > 1
+├── composite_gtypes_collect.tsv       up to N best VP1 hits for every sample, one per contig
+├── composite_ptypes_collect.tsv       up to N best RdRp hits for every sample, one per contig
 ├── global_types_collect.tsv           global workflow only
 ├── qc/
 │   ├── composite_qc_all.csv           consensus QC for every sample

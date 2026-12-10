@@ -19,6 +19,7 @@ def init_parser():
 	parser.add_argument('-p', '--pblast', required=True, help='Path to ptype BLAST results')
 	parser.add_argument('-f', '--globalblast', required=False, help='Path to full BLAST results')
 	parser.add_argument('-o', '--outpath', required=True, help='Name and path of final output report')
+	parser.add_argument('-n', '--top-hits', type=int, default=1, help='Hits kept per gene by filter_alignments.py; above 1 also writes a <outpath>_top<N>.tsv report')
 
 	return parser
 
@@ -209,7 +210,7 @@ def build_blast_df(gblast_path, pblast_path, global_blast_path):
 	global_df = sort_df(global_df, 'global_type', 'global_composite')
 	combined_df = sort_df(combined_df, 'combined_type', 'combined_score')
 
-	# collapse dataframes to show the top 3 results
+	# collapse dataframes to show the top N results
 	global_df = collapse_df(global_df, 'sample_name')
 	combined_df = collapse_df(combined_df, 'sample_name')
 
@@ -242,15 +243,16 @@ def main(args):
 	qc_df = parse_qc(args.qc)
 
 	# Build the BLAST typing dataframe 
-	top_three_df, top_df = build_blast_df(args.gblast, args.pblast, args.globalblast)
+	top_n_df, top_df = build_blast_df(args.gblast, args.pblast, args.globalblast)
 
-	# Load in the samples from the sample list txt file 
+	# Load in the samples from the sample list txt file
 	sample_df = parse_sample_file(args.sample_list)
 
-	# Build the top 3 report
-	top_three_df = sample_df.merge(top_three_df, on='sample_name', how='left')
-	top_three_df = top_three_df.merge(qc_df, on='sample_name', how='left')
-	top_three_df.to_csv(args.outpath.split(".")[0] + "_top3.tsv", sep='\t', index=False)
+	# Build the top N report
+	if args.top_hits > 1:
+		top_n_df = sample_df.merge(top_n_df, on='sample_name', how='left')
+		top_n_df = top_n_df.merge(qc_df, on='sample_name', how='left')
+		top_n_df.to_csv(args.outpath.split(".")[0] + f"_top{args.top_hits}.tsv", sep='\t', index=False)
 
 	# Build the top 1 report 
 	top_df = sample_df.merge(top_df, on='sample_name', how='left')
