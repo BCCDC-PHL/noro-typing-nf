@@ -133,6 +133,8 @@ process blastn {
     printf -- "      parameters:\\n"                >> ${prov}
     printf -- "        - parameter: blast_metrics\\n" >> ${prov}
     printf -- "          value: ${blast_metric}\\n" >> ${prov}
+    printf -- "        - parameter: blast_top_hits\\n" >> ${prov}
+    printf -- "          value: ${params.blast_top_hits}\\n" >> ${prov}
 
 
     export BLAST_OUTFMT="${params.blast_outfmt}"
@@ -141,6 +143,7 @@ process blastn {
 
     filter_alignments.py ${output_name}_blastn.tsv \
     --metric ${blast_metric} \
+    --top_n_hits ${params.blast_top_hits} \
     ${contig_mode} \
     ${self_blast} \
     --seqs ${sequence_source} \
