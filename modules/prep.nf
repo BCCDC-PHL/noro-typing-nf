@@ -96,11 +96,30 @@ process cutadapt {
     printf -- "  tools:\\n"                         >> ${sample_id}_cutadapt_provenance.yml
     printf -- "    - tool_name: cutadapt\\n"        >> ${sample_id}_cutadapt_provenance.yml
     printf -- "      tool_version: \$(cutadapt --version)\\n" >> ${sample_id}_cutadapt_provenance.yml
+    printf -- "      parameters:\\n"                   >> ${sample_id}_cutadapt_provenance.yml
+    printf -- "        - parameter: times\\n"          >> ${sample_id}_cutadapt_provenance.yml
+    printf -- "          value: 5\\n"                  >> ${sample_id}_cutadapt_provenance.yml
+    printf -- "        - parameter: minimum_length\\n" >> ${sample_id}_cutadapt_provenance.yml
+    printf -- "          value: 50\\n"                 >> ${sample_id}_cutadapt_provenance.yml
 
+    python3 -c "
+import dnaio
+comp = str.maketrans('ACGTacgt', 'TGCAtgca')
+with dnaio.open('${params.primers}') as fin, dnaio.open('primers_rc.fa', mode='w') as fout:
+    for r in fin:
+        fout.write(dnaio.SequenceRecord(r.name + '_rc', r.sequence.translate(comp)[::-1]))
+"
+
+    # Fragmented amplicons put a primer on either read in either orientation, and primer
+    # concatemers carry several copies; pairs left with a primer-only read are dropped.
     cutadapt \
       -j ${task.cpus} \
       -g file:${params.primers} \
-      -G file:${params.primers_rev} \
+      -a file:primers_rc.fa \
+      -G file:${params.primers} \
+      -A file:primers_rc.fa \
+      -n 5 \
+      --minimum-length 50 \
       -o ${sample_id}_R1.trimmed.fastq.gz \
       -p ${sample_id}_R2.trimmed.fastq.gz \
       ${reads_1} \
