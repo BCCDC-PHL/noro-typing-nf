@@ -4,23 +4,26 @@ channels:
   - bioconda
   - nodefaults
 dependencies:
-  - python=3.10
-  - biopython=1.81
-  - matplotlib-base=3.8.2
-  - numpy=1.26.2
-  - pandas=2.1.4
-  - pysam=0.21.0
-  - pyyaml=6.0.1
-  - fastp=0.23.4
-  - cutadapt=4.6
-  - fastqc=0.12.1
-  - bwa=0.7.17
-  - samtools=1.18
-  - bcftools=1.17
+  - python=3.13
+  - setuptools
+  - biopython=1.88
+  - matplotlib-base=3.11
+  - numpy=2.5
+  - pandas=2.3
+  - pysam=0.24.1
+  - pyyaml=6.0
+  - fastp=1.4.0
+  - cutadapt=5.2
+  - fastqc=0.13.0
+  - bwa=0.7.19
+  - htslib=1.24
+  - samtools=1.24
+  - bcftools=1.24
   - bedtools=2.31.1
-  - freebayes=1.3.6
-  - blast=2.15.0
-  - spades=3.15.5
-  - quast=5.2.0
-  - qualimap=2.3
-  - multiqc=1.19
+  - freebayes=1.3.10
+  - blast=2.16.0
+  - spades=4.3.0
+  - quast=5.3.0
+  - qualimap
+  - multiqc=1.35
+  - sed
