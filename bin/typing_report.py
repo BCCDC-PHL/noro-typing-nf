@@ -106,14 +106,14 @@ def merge_blast_dfs(gtype_df, ptype_df):
 		idxmax = partial_ptype.groupby('sample_name')['p_composite'].idxmax()
 		partial_ptype = partial_ptype.loc[idxmax].dropna(axis=1)
 
-	# Merge the 'partial' dataframes
-	partial_merged = partial_gtype.merge(partial_ptype, on='sample_name', how='outer')
-	partial_merged['g_qseqid'] = partial_merged['g_qseqid'].astype(str) + '__' + partial_merged['p_qseqid'].astype(str)
+		# Merge the 'partial' dataframes
+		partial_merged = partial_gtype.merge(partial_ptype, on='sample_name', how='outer')
+		partial_merged['g_qseqid'] = partial_merged['g_qseqid'].astype(str) + '__' + partial_merged['p_qseqid'].astype(str)
 
-	# Keep only the merged records where sample_name was missing earlier
-	partial_merged = partial_merged.loc[partial_merged['sample_name'].isin(missing_samples)]
+		# Keep only the merged records where sample_name was missing earlier
+		partial_merged = partial_merged.loc[partial_merged['sample_name'].isin(missing_samples)]
 
-	full_calls = pd.concat([full_calls, partial_merged])
+		full_calls = pd.concat([full_calls, partial_merged])
 	
 	# Renaming and cleaning up
 	full_calls = full_calls.rename({'g_qseqid':'qseqid'},axis=1).drop('p_qseqid',axis=1)

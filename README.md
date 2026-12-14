@@ -160,7 +160,7 @@ Each sample's `_provenance.yml` records the pipeline name, version and Nextflow 
 
 ## Tests
 
-The tests cover hit ranking, the depth-based reference merge and gene extraction:
+The tests cover hit ranking, the depth-based reference merge, gene extraction, the typing report merge and the pileup table:
 
 ```bash
 python -m pytest tests/

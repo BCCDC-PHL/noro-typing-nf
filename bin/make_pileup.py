@@ -21,7 +21,8 @@ for plup_column in bamfile.pileup(ignore_orphans=False):
             freqs['R'] += 1
         else:
             base = plup_read.alignment.query_sequence[plup_read.query_position]
-            freqs[base] += 1
+            if base in freqs:  # N and other ambiguity codes are not counted
+                freqs[base] += 1
 
     reference_base = reference.fetch(plup_column.reference_name, plup_column.reference_pos, plup_column.reference_pos+1)
 
