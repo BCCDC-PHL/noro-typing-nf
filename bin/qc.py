@@ -88,6 +88,8 @@ def get_ref_length(ref):
     return len(record.seq)
 
 def get_depth_quantiles(pos_depth):
+    if not pos_depth:
+        return [0.0] * 6
     _ , _ , depths = zip(*pos_depth)
     depths = [int(x) for x in depths]
     depths = np.array(depths)
