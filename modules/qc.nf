@@ -36,7 +36,7 @@ process qualimap {
     tuple val(sample_id), path(bam_file), path(bam_index)
 
     output:
-    path("${sample_id}*pdf"), emit: pdf
+    path("${sample_id}*pdf"), optional: true, emit: pdf
     tuple val(sample_id), path("${sample_id}*_provenance.yml"), emit: provenance
 
     script:
@@ -48,8 +48,11 @@ process qualimap {
     printf -- "    - tool_name: qualimap\\n"        >> ${prov}
     printf -- "      tool_version: \$(qualimap --help 2>&1 | grep -o -m1 'v\\.[0-9][0-9.]*' | cut -c3-)\\n" >> ${prov}
 
-    qualimap bamqc -bam ${bam_file} -outfile ${sample_id}_qmap.pdf
-    mv ${sample_id}*_stats/${sample_id}*pdf ./${output_name}_qmap.pdf
+    # Qualimap rejects a BAM with no mapped reads
+    if [ \$(samtools view -c -F 4 ${bam_file}) -gt 0 ]; then
+        qualimap bamqc -bam ${bam_file} -outfile ${sample_id}_qmap.pdf
+        mv ${sample_id}*_stats/${sample_id}*pdf ./${output_name}_qmap.pdf
+    fi
     """
 }
 

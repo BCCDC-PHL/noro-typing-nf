@@ -152,7 +152,7 @@ results/
     └── global/                        global workflow only; same files apart from the merged reference
 ```
 
-A consensus passes QC (`qc_pass` in the QC table) when fewer than 50% of its bases are N and more than 80% of reference positions have depth of at least `--consensus_min_depth`.
+A consensus passes QC (`qc_pass` in the QC table) when fewer than 50% of its bases are N and more than 80% of reference positions have depth of at least `--consensus_min_depth`. A BAM with no mapped reads gets a QC row with zero depth and coverage, and no Qualimap report.
 
 ### Provenance
 
