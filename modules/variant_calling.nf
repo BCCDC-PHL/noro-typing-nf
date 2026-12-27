@@ -62,7 +62,6 @@ process freebayes {
     -p ${params.ploidy} \
     -m ${params.fb_min_map_qual} \
     -q ${params.fb_min_base_qual} \
-    --read-snp-limit ${params.fb_read_snp_limit} \
     -x ${params.fb_indel_excl_window} \
     -F ${params.fb_min_alt_frac} \
     --min-coverage ${params.fb_min_coverage}
