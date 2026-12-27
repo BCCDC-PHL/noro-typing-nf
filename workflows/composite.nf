@@ -31,11 +31,12 @@ workflow COMPOSITE_ANALYSIS {
         pblast_collect = P_TYPING.out.filter.collectFile(name: "${params.outdir}/composite_ptypes_collect.tsv", keepHeader: true, skip: 1)
 
         // Join the best G-type and P-type references, map to both competitively,
-        // then merge them into one reference where each position follows the deeper one
+        // then align and merge them into one reference where each position follows the deeper
+        // one, and map to that
         combine_references(G_TYPING.out.main.join(P_TYPING.out.main))
         map_reads(ch_fastq.join(combine_references.out))
         sort_filter_sam(map_reads.out.sam)
-        merge_fasta_bam(combine_references.out.join(sort_filter_sam.out.bam))
+        merge_fasta_bam(ch_fastq.join(combine_references.out).join(sort_filter_sam.out.bam))
 
         ch_best_reference = merge_fasta_bam.out.ref
         ch_bamfile = merge_fasta_bam.out.bam
