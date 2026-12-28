@@ -160,13 +160,13 @@ Each sample's `_provenance.yml` records the pipeline name, version and Nextflow 
 
 ## Tests
 
-The tests cover hit ranking, the depth-based reference merge, gene extraction, the typing report merge and the pileup table:
+The tests cover hit ranking, the depth-based reference merge, gene extraction, the typing report merge, the pileup table, and variant calling on a reference that differs from the sample:
 
 ```bash
 python -m pytest tests/
 ```
 
-They need pandas, biopython, pysam and pyyaml, all in `environments/environment.yml`. `python -m unittest discover -s tests` also works.
+They need pandas, biopython, pysam and pyyaml, all in `environments/environment.yml`. The variant calling test also needs Nextflow on `PATH` and is skipped without it. `python -m unittest discover -s tests` also works.
 
 ## Citation
 
