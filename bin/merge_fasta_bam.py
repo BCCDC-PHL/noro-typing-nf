@@ -1,188 +1,82 @@
 #!/usr/bin/env python3
-#%%
-import os, sys
+"""Merge the best G-type and P-type references into one, following the deeper of the two along their alignment."""
 import argparse
+import sys
+
+import numpy as np
+import pysam
 from Bio import SeqIO
 from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
-import pysam
-import re
-import shutil
 
-#%%
+from lib.tools import init_aligner
+
+
 def get_args():
 	parser = argparse.ArgumentParser()
-	parser.add_argument('bam_file', help='Input BAM file')
-	parser.add_argument('ref_fasta',  help='Final pipeline references in FASTA format')
-	#parser.add_argument('pfasta',  help='P-type reference in FASTA format')
-	parser.add_argument('--outbam', required=True, help='Merged BAM output file.')
+	parser.add_argument('bam_file', help='BAM file of reads mapped competitively to the references')
+	parser.add_argument('ref_fasta', help='One or two references in FASTA format')
 	parser.add_argument('--outfasta', required=True, help='FASTA of the new merged reference sequence.')
-	# NOTE: the following arguments should never change assuming "filter_fasta.py" has been run
-	parser.add_argument('--header_pos_accno', default=0, help='Zero indexed position of accession number')
-	parser.add_argument('--header_pos_type', default=1, help='Zero indexed position of sequence type') 
-	parser.add_argument('--header_delim', default='|', help='Delimiter for incoming sequence headers')  
 	return parser.parse_args()
 
 
-def make_merged_fasta(bampath, fastapath, combined_name, debug=False):
-
-	infile = pysam.AlignmentFile(bampath, 'rb')
-
-	ref_dict = SeqIO.to_dict(SeqIO.parse(fastapath, 'fasta'))
-
-	if len(ref_dict) != 2:
-		print("ERROR: Single reference sequence not provided for either genotype or ptype FASTA.")
-
-	# remove later
-	# ref_dict.update((x.replace("-","_"), y) for x, y in list(ref_dict.items()))
-
-	combined_ref = {}
-	seq_len = 0
-
-	for pl_column in infile.pileup():
-		pos = pl_column.reference_pos
-		ref_name = pl_column.reference_name
-		seq_len = max(seq_len, pos)
-
-		if pos in combined_ref:
-			if debug: 
-				print(pos)
-				print(ref_name)
-				print(pl_column.get_num_aligned())
-			
-			if combined_ref[pos][1] < pl_column.get_num_aligned():
-				combined_ref[pos] = (str(ref_dict[ref_name].seq[pos: pos+1]), pl_column.get_num_aligned(), pl_column.reference_name)
-		else:
-			combined_ref[pos] = (str(ref_dict[ref_name].seq[pos: pos+1]), pl_column.get_num_aligned(), pl_column.reference_name)
-	
-	seq_len += 1  # position values are 0-indexed; this corrects seq_len to be 1-indexed
-
-	print("Filling in empty positions.")
-	
-	empty_pos = 0 
-	for i in range(seq_len):
-		if i not in combined_ref:
-			empty_pos += 1
-			combined_ref[i] = ('N', 0, 'NA')
-	
-	print(f"Empty positions: {empty_pos}")
-
-	bases = [(x, y[0]) for x, y in combined_ref.items()]
-	bases = sorted(bases, key=lambda x: x[0])
-	sequence = "".join(x[1] for x in bases)
-
-	return SeqRecord(
-		Seq(sequence),
-		id=combined_name,
-		name=combined_name,
-		description=combined_name
-	)
+def read_depths(bampath):
+	"""Return {reference name: number of reads aligned at each position}."""
+	with pysam.AlignmentFile(bampath, 'rb') as bam:
+		depths = {name: np.zeros(length) for name, length in zip(bam.references, bam.lengths)}
+		for column in bam.pileup():
+			depths[column.reference_name][column.reference_pos] = column.get_num_aligned()
+	return depths
 
 
-def make_merged_bam(bampath, new_ref_name, new_ref_len, outbam):
+def merge_sequences(seq_a, seq_b, depth_a, depth_b):
+	"""
+	Align two references and return one sequence that takes each aligned position from the deeper one.
+	Ties, including positions without reads, follow seq_a.
+	"""
+	# A stiff gap penalty keeps divergent stretches in one block instead of scattering short gaps
+	alignment = init_aligner(open_gap=-5, x_gap=-0.5).align(seq_a, seq_b)[0]
+	coords = alignment.coordinates.T
+	merged = []
 
-	bamfile = pysam.AlignmentFile(bampath, 'rb')
+	for (a1, b1), (a2, b2) in zip(coords, coords[1:]):
+		if a1 < a2 and b1 < b2:
+			use_b = depth_b[b1:b2] > depth_a[a1:a2]
+			merged += [b if use else a for a, b, use in zip(seq_a[a1:a2], seq_b[b1:b2], use_b)]
+			continue
 
-	# modify the original BAM header to include the new combined name
-	new_header = bamfile.header.to_dict()
-	new_header['SQ'].append({'SN': new_ref_name, 'LN': new_ref_len})
+		# One reference has extra sequence here. Keep or drop all of it, so an indel is never split.
+		terminal = a1 == b1 == 0 or (a2, b2) == (len(seq_a), len(seq_b))
+		if a1 < a2:
+			if terminal or depth_a[a1:a2].mean() >= depth_b[b1-1:b1+1].mean():
+				merged += seq_a[a1:a2]
+		elif terminal or depth_b[b1:b2].mean() > depth_a[a1-1:a1+1].mean():
+			merged += seq_b[b1:b2]
 
-	print("Writing to temporary BAM...")
-	with pysam.AlignmentFile('temp.sam', 'w', header=new_header) as outfile:
-		for n, read in enumerate(bamfile.fetch()):
-			# if n == 0:
-			# 	temp_name = read.reference_name
-			# read.reference_name = temp_name
-			outfile.write(read)
-	bamfile.close()
-	
-	# print("Sorting temp.bam...")
-	# pysam.sort("-o", "temp.sorted.bam", "temp.bam")
-	# print("Indexing temp.sorted.bam...")
-	# pysam.index('temp.sorted.bam')
-
-	print("Writing final BAM output with new header & read names...")
-	with pysam.AlignmentFile('temp.sam', 'r') as infile, \
-		pysam.AlignmentFile('temp.bam', 'wb', header=new_header) as outfile:
-		for read in infile.fetch():
-			read.reference_name = new_ref_name
-			outfile.write(read)
-	
-	print("Sorting temp.bam...")
-	pysam.sort("-o", outbam, "temp.bam")
-	print("Indexing final output BAM file...")
-	pysam.index(outbam)
-
-	print("Cleaning up temp files...")
-	os.remove('temp.sam')
-	os.remove('temp.bam')
-	# os.remove('temp.sorted.bam')
-	# os.remove('temp.sorted.bam.bai')
-
-	print("Complete.")
+	return ''.join(merged)
 
 
-#%%
+def make_merged_fasta(bampath, fastapath):
+	"""Return the merged reference, named after the last field of the FASTA header. A single reference is only renamed."""
+	refs = list(SeqIO.parse(fastapath, 'fasta'))
+
+	if len(refs) not in (1, 2):
+		sys.exit(f"ERROR: Expected one or two references but found {len(refs)}.")
+	if len(refs[0].description.split()) < 2:
+		sys.exit("ERROR: Missing full header as the description entry.")
+
+	merged = str(refs[0].seq)
+	if len(refs) == 2:
+		depths = read_depths(bampath)
+		merged = merge_sequences(merged, str(refs[1].seq), *(depths[ref.id] for ref in refs))
+
+	return SeqRecord(Seq(merged), id=refs[0].description.split()[-1], description='')
+
+
 def main():
 	args = get_args()
+	SeqIO.write(make_merged_fasta(args.bam_file, args.ref_fasta), args.outfasta, 'fasta')
 
-	delim = args.header_delim
-	a_pos = args.header_pos_accno
-	t_pos = args.header_pos_type
 
-	bamfile = pysam.AlignmentFile(args.bam_file, 'rb')
-	N_ref = bamfile.nreferences
-	bamfile.close()
-
-	if N_ref > 1:
-		fasta = list(SeqIO.parse(args.ref_fasta,'fasta'))
-
-		# create a combined reference name 
-		# ref_names = [bamfile.get_reference_name(i).split(delim) for i in range(bamfile.nreferences)]
-		# accnos = [x[t_pos].replace("_","-") for x in ref_names]
-		# types = [x[a_pos].replace("_",'-') for x in ref_names]
-		# combined_ref_name = "_".join(accnos) + "|" + "_".join(types)
-
-		if len(fasta[0].description.split()) < 2:
-			print("ERROR: Missing full header as the description entry.")
-			sys.exit(1)
-
-		combined_ref_name = fasta[0].description.split()[-1]
-
-		# compute the maximum sequence length 
-		combined_ref_length = max((len(seq) for seq in fasta)) 
-
-		outfasta = make_merged_fasta(args.bam_file, args.ref_fasta, combined_ref_name)
-
-	elif N_ref == 1:
-		outfasta = next(SeqIO.parse(args.ref_fasta,'fasta'))
-
-		if len(outfasta.description.split()) < 2:
-			print("ERROR: Missing full header as the description entry.")
-			sys.exit(1)
-		
-		# ref_fields = bamfile.get_reference_name(0).split(delim)
-		# combined_ref_name = "_".join([ref_fields[a_pos]]*2) + "|" + "_".join(ref_fields[t_pos]*2)
-		combined_ref_name = outfasta.description.split()[-1]
-		combined_ref_length = len(outfasta)
-
-		outfasta.id = combined_ref_name
-		outfasta.name = combined_ref_name
-		outfasta.description = combined_ref_name
-
-		# shutil.copy2(args.bam_file, args.outbam)
-		# pysam.index(args.outbam)
-	else:
-		print("ERROR: Looks like a problematic BAM file input.")
-		sys.exit(1)
-
-	make_merged_bam(args.bam_file, combined_ref_name, combined_ref_length, args.outbam)
-
-	# if there are two different references, 
-	# create a combined reference FASTA by taking the winning base at every position 
-	SeqIO.write(outfasta, args.outfasta, 'fasta')
-	print("Finished writing FASTA output.")
-
-#%%
 if __name__ == '__main__':
 	main()

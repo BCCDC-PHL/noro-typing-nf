@@ -8,7 +8,7 @@ A Nextflow pipeline that assigns a dual genotype and P-type (for example GII.4[P
 
 Norovirus has a linear, positive-sense RNA genome of about 7.5 kb with three open reading frames. Two genes are used for typing: the polymerase (RdRp) in ORF1 and the capsid (VP1) in ORF2. Norovirus recombines readily near the ORF1/ORF2 junction, so the field uses a dual typing scheme that reports the capsid type (genotype) and polymerase type (P-type) together as genotype[P-type].
 
-The pipeline types the two genes independently. Contigs are assembled from each sample and searched against a VP1 database and an RdRp database. The best capsid reference and the best polymerase reference are joined into one composite reference, reads are mapped competitively to both, and the consensus follows whichever reference has more reads at each position. Because the two genes are typed separately, recombinants that are not in the databases as whole genomes are still called correctly.
+The pipeline types the two genes independently. Contigs are assembled from each sample and searched against a VP1 database and an RdRp database. The best capsid reference and the best polymerase reference are joined into one composite reference, reads are mapped competitively to both, and the two are aligned and merged into one reference that follows whichever has more reads at each position. The consensus is built on that merged reference. Because the two genes are typed separately, recombinants that are not in the databases as whole genomes are still called correctly.
 
 ![Norovirus Genome](./images/noro_genome.png)
 
@@ -26,7 +26,7 @@ graph TD
     I --> K(Composite reference)
     J --> K
     K --> L(BWA competitive mapping)
-    L --> M(Merge to one reference by depth)
+    L --> M(Align and merge to one reference by depth, map again)
     M --> N(FreeBayes + bcftools mpileup)
     N --> O(Shared variants)
     O --> P(bcftools consensus, low coverage masked)
@@ -86,7 +86,7 @@ Change `--header_delim`, `--header_pos_accno` and `--header_pos_type` if your he
 
 ## Workflows
 
-**Composite** (always runs). VP1 and RdRp are typed separately against their own databases. The best reference for each gene is combined into a two-sequence reference, reads are mapped competitively, and the mapping is merged into one reference that takes each position from whichever reference has more reads there. Variants called by both FreeBayes and bcftools are applied to that reference, and positions with depth below `--consensus_min_depth` are masked with N.
+**Composite** (always runs). VP1 and RdRp are typed separately against their own databases. The best reference for each gene is combined into a two-sequence reference, and reads are mapped competitively. The two references are then aligned to each other and merged into one that takes each aligned position from whichever has more reads there. Where one reference has an insertion, the whole insertion is kept or dropped depending on which reference is deeper around it. Positions without reads take the G-type base. The reads are mapped again to the merged reference. Variants called by both FreeBayes and bcftools are applied to that reference, and positions with depth below `--consensus_min_depth` are masked with N.
 
 **Global** (runs when `--blastn_global_database` is given). Contigs are searched against one database of full-length genomes, and the single best hit is used for mapping, variant calling and consensus in the same way. Results go in a `global/` directory next to the composite results.
 

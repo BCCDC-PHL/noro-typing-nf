@@ -61,15 +61,22 @@ process merge_fasta_bam {
     publishDir "${params.outdir}/${sample_id}/${task.ext.workflow}/", pattern: "*fasta" , mode:'copy'
 
     input:
-    tuple val(sample_id), path(references), path(bam_file), path(bam_index)
+    tuple val(sample_id), path(reads_1), path(reads_2), path(references), path(bam_file), path(bam_index)
 
     output:
-    tuple val(sample_id), path("${sample_id}*fasta"), path("${sample_id}*bam"), path("${sample_id}*bai"), emit: main
-    tuple val(sample_id), path("${sample_id}*bam"), path("${sample_id}*bai"), emit: bam
-    tuple val(sample_id), path("${sample_id}*fasta"), emit: ref
+    tuple val(sample_id), path("${sample_id}_merged.bam"), path("${sample_id}_merged.bam.bai"), emit: bam
+    tuple val(sample_id), path("${merged_ref}"), emit: ref
 
     script:
+    // The merged reference has its own coordinates, so the reads are mapped to it again
+    // with the same settings and filters as map_reads and sort_filter_sam
+    merged_ref = "${sample_id}_${task.ext.workflow}_merged_ref.fasta"
     """
-    merge_fasta_bam.py ${bam_file} ${references} --outbam ${sample_id}_merged.bam --outfasta ${sample_id}_${task.ext.workflow}_merged_ref.fasta
+    merge_fasta_bam.py ${bam_file} ${references} --outfasta ${merged_ref}
+
+    bwa index ${merged_ref}
+    bwa mem -t ${task.cpus} ${merged_ref} ${reads_1} ${reads_2} > merged.sam
+    samtools view -f 3 -F 2828 -q 30 -h merged.sam | samtools sort -o ${sample_id}_merged.bam
+    samtools index ${sample_id}_merged.bam
     """
 }
